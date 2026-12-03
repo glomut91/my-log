@@ -112,6 +112,18 @@
       margin-top: 6px;
     }
     button { cursor: pointer; }
+    #book-export-dialog {
+      width: min(360px, calc(100% - 32px));
+      box-sizing: border-box;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      color: var(--text-main);
+    }
+    #book-export-dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
+    #book-export-dialog h2 { margin: 0 0 8px; font-size: 1.1rem; }
+    #book-export-dialog p { margin: 0 0 12px; }
+    #book-export-dialog .btn-row { flex-wrap: wrap; }
     .primary, .secondary, .danger, .ghost {
       border-radius: 999px;
       font-size: 0.88rem;
@@ -549,7 +561,19 @@
             <select id="book-filter-memo"><option value="">전체</option><option value="with">메모 있음</option><option value="without">메모 없음</option></select>
           </div>
         </div>
-        <div class="filters-actions"><button type="button" class="primary" id="book-export-btn" style="margin-right:auto;">엑셀 다운로드</button><button type="button" class="secondary" id="book-filter-reset-btn">필터 초기화</button></div>
+        <div class="filters-actions">
+          <button type="button" class="primary" id="book-export-btn" aria-haspopup="dialog" style="margin-right:auto;">기록 다운로드</button>
+          <button type="button" class="secondary" id="book-filter-reset-btn">필터 초기화</button>
+        </div>
+        <dialog id="book-export-dialog" aria-labelledby="book-export-title" aria-describedby="book-export-description">
+          <h2 id="book-export-title">기록 다운로드</h2>
+          <p id="book-export-description">필터와 관계없이 모든 독서 기록과 메모를 저장합니다.</p>
+          <div class="btn-row">
+            <button type="button" class="primary" id="book-export-xlsx">엑셀 (.xlsx)</button>
+            <button type="button" class="primary" id="book-export-json">JSON 백업 (.json)</button>
+            <form method="dialog"><button class="secondary">취소</button></form>
+          </div>
+        </dialog>
       </div>
       <div id="books-empty" class="empty-state">아직 등록된 책이 없습니다.</div>
       <div id="book-year-groups" style="display:none;"></div>
@@ -1275,7 +1299,47 @@
         showToast(`독서 기록 ${books.length}권을 추출했습니다.`);
       } catch(e) { console.error(e); showToast('엑셀 추출에 실패했습니다.'); }
     }
-    document.getElementById('book-export-btn').addEventListener('click',exportBooksExcel);
+    function exportBooksJson() {
+      try {
+        const raw = localStorage.getItem(BOOKS_KEY);
+        const books = raw === null ? [] : JSON.parse(raw);
+        if (!Array.isArray(books)) throw new Error('Invalid BookLog data');
+        if (!books.length) return showToast('추출할 독서 기록이 없습니다.');
+
+        const now = new Date();
+        const backup = { format: 'booklog-backup', version: 1, exportedAt: now.toISOString(), books };
+        const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        try {
+          link.href = url;
+          link.download = `BookLog_독서기록_${date}.json`;
+          document.body.appendChild(link);
+          link.click();
+        } finally {
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+        showToast(`독서 기록 ${books.length}권을 JSON으로 백업했습니다.`);
+      } catch (error) {
+        console.error(error);
+        showToast('JSON 백업에 실패했습니다.');
+      }
+    }
+
+    const bookExportDialog = document.getElementById('book-export-dialog');
+    document.getElementById('book-export-btn').addEventListener('click', () => {
+      bookExportDialog.showModal();
+    });
+    document.getElementById('book-export-xlsx').addEventListener('click', () => {
+      bookExportDialog.close();
+      exportBooksExcel();
+    });
+    document.getElementById('book-export-json').addEventListener('click', () => {
+      bookExportDialog.close();
+      exportBooksJson();
+    });
 
     window.addEventListener('load', () => {
       renderBooksList();
