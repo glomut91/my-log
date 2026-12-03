@@ -122,7 +122,8 @@
     }
     #book-export-dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
     #book-export-dialog h2 { margin: 0 0 8px; font-size: 1.1rem; }
-    #book-export-dialog p { margin: 0 0 12px; }
+    #book-export-cancel { border: 0; background: transparent; }
+    #book-export-cancel:focus-visible { outline: 2px solid var(--primary-strong); outline-offset: 2px; }
     #book-export-dialog .btn-row { flex-wrap: wrap; }
     .primary, .secondary, .danger, .ghost {
       border-radius: 999px;
@@ -565,13 +566,12 @@
           <button type="button" class="primary" id="book-export-btn" aria-haspopup="dialog" style="margin-right:auto;">기록 다운로드</button>
           <button type="button" class="secondary" id="book-filter-reset-btn">필터 초기화</button>
         </div>
-        <dialog id="book-export-dialog" aria-labelledby="book-export-title" aria-describedby="book-export-description">
+        <dialog id="book-export-dialog" aria-labelledby="book-export-title">
           <h2 id="book-export-title">기록 다운로드</h2>
-          <p id="book-export-description">필터와 관계없이 모든 독서 기록과 메모를 저장합니다.</p>
           <div class="btn-row">
             <button type="button" class="primary" id="book-export-xlsx">엑셀 (.xlsx)</button>
             <button type="button" class="primary" id="book-export-json">JSON 백업 (.json)</button>
-            <form method="dialog"><button class="secondary">취소</button></form>
+            <button type="button" class="secondary" id="book-export-cancel">취소</button>
           </div>
         </dialog>
       </div>
@@ -1332,6 +1332,7 @@
     document.getElementById('book-export-btn').addEventListener('click', () => {
       bookExportDialog.showModal();
     });
+    document.getElementById('book-export-cancel').addEventListener('click', () => bookExportDialog.close());
     document.getElementById('book-export-xlsx').addEventListener('click', () => {
       bookExportDialog.close();
       exportBooksExcel();
