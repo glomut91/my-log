@@ -507,7 +507,7 @@
     .book-rating-display { white-space: nowrap; letter-spacing: .05em; }
     .book-filter-dates { border: 0; padding: 0; margin: 0; min-width: 0; }
     .book-filter-dates legend { padding: 0; margin-bottom: 4px; font-size: .84rem; }
-    .book-filter-dates .filter-group { min-width: 0; }
+    .book-filter-date-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
     .book-filter-dates input { width: 100%; min-width: 0; }
     .rating-distribution { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
     .rating-distribution[hidden] { display: none; }
@@ -581,18 +581,19 @@
           <div class="filter-group"><label for="book-filter-author">작가</label><input type="text" id="book-filter-author" placeholder="작가 검색"></div>
         </div>
         <fieldset class="book-filter-dates">
-          <legend>읽은 날짜 (완독일)</legend>
-          <div class="filters-row">
-            <div class="filter-group"><label for="book-filter-from">시작일</label><input id="book-filter-from" type="date"></div>
-            <div class="filter-group"><label for="book-filter-to">종료일</label><input id="book-filter-to" type="date"></div>
+          <legend>읽은 날짜</legend>
+          <div class="book-filter-date-row">
+            <input id="book-filter-from" type="date" aria-label="완독일 검색 범위 시작">
+            <span aria-hidden="true">~</span>
+            <input id="book-filter-to" type="date" aria-label="완독일 검색 범위 끝">
           </div>
         </fieldset>
         <div class="filters-row">
           <div class="filter-group"><label for="book-filter-genre">분야</label><select id="book-filter-genre"><option value="">전체</option></select></div>
           <div class="filter-group"><label for="book-filter-rating">별점</label>
             <select id="book-filter-rating">
-              <option value="">전체</option><option value="5">★★★★★ (5점)</option><option value="4">★★★★☆ (4점)</option>
-              <option value="3">★★★☆☆ (3점)</option><option value="2">★★☆☆☆ (2점)</option><option value="1">★☆☆☆☆ (1점)</option>
+              <option value="">전체</option><option value="5">★★★★★</option><option value="4">★★★★☆</option>
+              <option value="3">★★★☆☆</option><option value="2">★★☆☆☆</option><option value="1">★☆☆☆☆</option>
               <option value="unrated">별점 없음</option>
             </select>
           </div>
@@ -1441,5 +1442,6 @@
   </script>
 </body>
 </html>
+
 
 
