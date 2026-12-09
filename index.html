@@ -505,6 +505,16 @@
     .book-rating-controls .book-star.filled, .book-rating-display { color: #955811; }
     .book-rating-controls button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
     .book-rating-display { white-space: nowrap; letter-spacing: .05em; }
+    .book-filter-dates { border: 0; padding: 0; margin: 0; min-width: 0; }
+    .book-filter-dates legend { padding: 0; margin-bottom: 4px; font-size: .84rem; }
+    .book-filter-dates .filter-group { min-width: 0; }
+    .book-filter-dates input { width: 100%; min-width: 0; }
+    .rating-distribution { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
+    .rating-distribution[hidden] { display: none; }
+    .rating-distribution li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) minmax(2.5rem, auto); gap: 8px; align-items: center; font-size: .9rem; }
+    .rating-distribution .rating-count { text-align: right; font-variant-numeric: tabular-nums; }
+    .rating-track { height: 12px; border-radius: 8px; background: rgba(145, 110, 70, .18); overflow: hidden; }
+    .rating-track span { display: block; height: 100%; border-radius: inherit; background: #a56a26; }
   </style>
 </head>
 <body>
@@ -570,9 +580,22 @@
           <div class="filter-group"><label for="book-filter-title">제목</label><input type="text" id="book-filter-title" placeholder="제목 검색"></div>
           <div class="filter-group"><label for="book-filter-author">작가</label><input type="text" id="book-filter-author" placeholder="작가 검색"></div>
         </div>
+        <fieldset class="book-filter-dates">
+          <legend>읽은 날짜 (완독일)</legend>
+          <div class="filters-row">
+            <div class="filter-group"><label for="book-filter-from">시작일</label><input id="book-filter-from" type="date"></div>
+            <div class="filter-group"><label for="book-filter-to">종료일</label><input id="book-filter-to" type="date"></div>
+          </div>
+        </fieldset>
         <div class="filters-row">
-          <div class="filter-group"><label for="book-filter-year">연도</label><select id="book-filter-year"><option value="">전체</option></select></div>
           <div class="filter-group"><label for="book-filter-genre">분야</label><select id="book-filter-genre"><option value="">전체</option></select></div>
+          <div class="filter-group"><label for="book-filter-rating">별점</label>
+            <select id="book-filter-rating">
+              <option value="">전체</option><option value="5">★★★★★ (5점)</option><option value="4">★★★★☆ (4점)</option>
+              <option value="3">★★★☆☆ (3점)</option><option value="2">★★☆☆☆ (2점)</option><option value="1">★☆☆☆☆ (1점)</option>
+              <option value="unrated">별점 없음</option>
+            </select>
+          </div>
         </div>
         <div class="filters-row">
           <div class="filter-group"><label for="book-filter-format">형태</label>
@@ -616,6 +639,11 @@
         <div class="stats-title">형태별 통계</div>
         <table id="book-format-table" style="display:none;"><thead><tr><th>형태</th><th class="center">읽은 책</th><th class="center">비율</th></tr></thead><tbody id="book-format-tbody"></tbody></table>
         <div id="book-format-empty" class="small">형태별 통계를 계산할 데이터가 없습니다.</div>
+      </div>
+      <div class="stats-block">
+        <div class="stats-title" id="rating-distribution-title">별점 분포</div>
+        <ul id="rating-distribution" class="rating-distribution" aria-labelledby="rating-distribution-title" hidden></ul>
+        <div id="rating-distribution-empty" class="small">별점을 매긴 책이 아직 없습니다.</div>
       </div>
     </div>
   </div>
@@ -1073,7 +1101,9 @@
       }
     });
 
-    const bFilterYear = document.getElementById('book-filter-year');
+    const bFilterFrom = document.getElementById('book-filter-from');
+    const bFilterTo = document.getElementById('book-filter-to');
+    const bFilterRating = document.getElementById('book-filter-rating');
     const bFilterTitle = document.getElementById('book-filter-title');
     const bFilterAuthor = document.getElementById('book-filter-author');
     const bFilterGenre = document.getElementById('book-filter-genre');
@@ -1085,10 +1115,12 @@
     const expandedBookYears = new Set([String(new Date().getFullYear())]);
     const bookListSummary = document.getElementById('book-list-summary');
 
-    [bFilterYear, bFilterGenre, bFilterFormat, bFilterMemo].forEach(el => el.addEventListener('change', renderBooksList));
+    [bFilterFrom, bFilterTo, bFilterRating, bFilterGenre, bFilterFormat, bFilterMemo].forEach(el => el.addEventListener('change', renderBooksList));
     [bFilterTitle, bFilterAuthor].forEach(el => el.addEventListener('input', renderBooksList));
     bFilterReset.addEventListener('click', () => {
-      bFilterYear.value = '';
+      bFilterFrom.value = '';
+      bFilterTo.value = '';
+      bFilterRating.value = '';
       bFilterTitle.value = '';
       bFilterAuthor.value = '';
       bFilterGenre.value = '';
@@ -1097,13 +1129,8 @@
       renderBooksList();
     });
     function updateBookFilters(books) {
-      const yearValues = books.map(b => getBookYearGroup(b)).filter(v => /^\d{4}$/.test(v));
-      const years = [...new Set(yearValues)].sort((a,b) => b.localeCompare(a));
       const genres = [...new Set(books.map(b => (b.genre || '').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
-      const y = bFilterYear.value, g = bFilterGenre.value;
-      bFilterYear.innerHTML = '<option value="">전체</option>';
-      years.forEach(v => bFilterYear.insertAdjacentHTML('beforeend', `<option value="${v}">${v}년</option>`));
-      if (years.includes(y)) bFilterYear.value = y;
+      const g = bFilterGenre.value;
       bFilterGenre.innerHTML = '<option value="">전체</option>';
       genres.forEach(v => bFilterGenre.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`));
       if (genres.includes(g)) bFilterGenre.value = g;
@@ -1148,8 +1175,15 @@
         bookListSummary.textContent = '';
         return;
       }
+      const from = bFilterFrom.value;
+      const to = bFilterTo.value;
+      const reversedRange = from && to && from > to;
+      const wantedRating = bFilterRating.value;
       let filtered = books.map((b, i) => ({ ...b, _index: i })).filter(item => {
-        if (bFilterYear.value && getBookYearGroup(item) !== bFilterYear.value) return false;
+        const date = item.finishDate;
+        if (reversedRange || ((from || to) && (!date || (from && date < from) || (to && date > to)))) return false;
+        const rating = date ? validBookRating(item.rating) : null;
+        if (wantedRating && (wantedRating === 'unrated' ? rating !== null : rating !== Number(wantedRating))) return false;
         if (bFilterTitle.value.trim() && !(item.title || '').toLowerCase().includes(bFilterTitle.value.trim().toLowerCase())) return false;
         if (bFilterAuthor.value.trim() && !(item.author || '').toLowerCase().includes(bFilterAuthor.value.trim().toLowerCase())) return false;
         if (bFilterGenre.value && (item.genre || '') !== bFilterGenre.value) return false;
@@ -1163,7 +1197,7 @@
         bookYearGroups.style.display = 'none';
         bookYearGroups.innerHTML = '';
         booksEmpty.style.display = 'block';
-        booksEmpty.textContent = '필터 조건에 맞는 책이 없습니다.';
+        booksEmpty.textContent = reversedRange ? '읽은 날짜의 시작일이 종료일보다 늦습니다.' : '필터 조건에 맞는 책이 없습니다.';
         bookListSummary.textContent = `총 ${books.length}권 기록됨 (필터 결과 0권)`;
         return;
       }
@@ -1229,26 +1263,34 @@
       const finished = books.filter(b => b.finishDate);
       const grid = document.getElementById('book-stats-grid');
       const currentYear = String(new Date().getFullYear());
-      const years = finished.map(b => b.finishDate.slice(0,4)).filter(v => /^\d{4}$/.test(v));
       const thisYearCount = finished.filter(b => b.finishDate && b.finishDate.slice(0,4) === currentYear).length;
       let avgYear = 0;
-      let avgMonth = 0;
+      const scores = finished.map(b => validBookRating(b.rating)).filter(score => score !== null);
+      const avgRating = scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null;
+      const counts = [0, 0, 0, 0, 0, 0];
+      scores.forEach(score => { counts[score] += 1; });
+      const histogram = document.getElementById('rating-distribution');
+      const histogramEmpty = document.getElementById('rating-distribution-empty');
+      histogram.hidden = !scores.length;
+      histogramEmpty.hidden = !!scores.length;
+      const maxCount = Math.max(...counts);
+      histogram.innerHTML = scores.length ? [5, 4, 3, 2, 1].map(score =>
+        `<li><span>${score}점</span><div class="rating-track" aria-hidden="true"><span style="width:${100 * counts[score] / maxCount}%"></span></div><span class="rating-count">${counts[score]}권</span></li>`
+      ).join('') : '';
       if (finished.length) {
         const sortedDates = finished.map(b => new Date(b.finishDate)).filter(d => !isNaN(d.getTime())).sort((a,b) => a - b);
         if (sortedDates.length) {
           const first = sortedDates[0];
           const last = sortedDates[sortedDates.length - 1];
           const yearSpan = Math.max(1, last.getFullYear() - first.getFullYear() + 1);
-          const monthSpan = Math.max(1, (last.getFullYear() - first.getFullYear()) * 12 + (last.getMonth() - first.getMonth()) + 1);
           avgYear = finished.length / yearSpan;
-          avgMonth = finished.length / monthSpan;
         }
       }
       grid.innerHTML = `
         <div class="stat-card"><div class="stat-label">총 독서량</div><div class="stat-value">${finished.length}권</div></div>
         <div class="stat-card"><div class="stat-label">올해 독서량</div><div class="stat-value">${thisYearCount}권</div></div>
         <div class="stat-card"><div class="stat-label">연 평균 독서량</div><div class="stat-value">${avgYear ? avgYear.toFixed(1) + '권' : '-'}</div></div>
-        <div class="stat-card"><div class="stat-label">월 평균 독서량</div><div class="stat-value">${avgMonth ? avgMonth.toFixed(1) + '권' : '-'}</div></div>`;
+        <div class="stat-card"><div class="stat-label">평균 별점</div><div class="stat-value">${avgRating === null ? '-' : avgRating.toFixed(1) + '점'}</div></div>`;
       const formatStats = { paper: 0, ebook: 0, audio: 0, unknown: 0 };
       finished.forEach(b => {
         if (b.format === 'paper' || b.format === 'ebook' || b.format === 'audio') formatStats[b.format] += 1;
@@ -1399,4 +1441,5 @@
   </script>
 </body>
 </html>
+
 
