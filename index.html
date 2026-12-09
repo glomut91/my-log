@@ -1114,6 +1114,8 @@
     const bookYearGroups = document.getElementById('book-year-groups');
     const booksEmpty = document.getElementById('books-empty');
     const expandedBookYears = new Set([String(new Date().getFullYear())]);
+    const collapsedFilteredYears = new Set();
+    let previousBookFilterKey = '';
     const bookListSummary = document.getElementById('book-list-summary');
 
     [bFilterFrom, bFilterTo, bFilterRating, bFilterGenre, bFilterFormat, bFilterMemo].forEach(el => el.addEventListener('change', renderBooksList));
@@ -1176,6 +1178,14 @@
         bookListSummary.textContent = '';
         return;
       }
+      const activeValues = [bFilterFrom.value, bFilterTo.value, bFilterRating.value, bFilterTitle.value.trim(),
+        bFilterAuthor.value.trim(), bFilterGenre.value, bFilterFormat.value, bFilterMemo.value];
+      const isFiltering = activeValues.some(Boolean);
+      const filterKey = isFiltering ? JSON.stringify(activeValues) : '';
+      if (filterKey !== previousBookFilterKey) {
+        collapsedFilteredYears.clear();
+        previousBookFilterKey = filterKey;
+      }
       const from = bFilterFrom.value;
       const to = bFilterTo.value;
       const reversedRange = from && to && from > to;
@@ -1227,7 +1237,7 @@
       orderedGroups.forEach(groupKey => {
         const items = groups.get(groupKey);
         const group = document.createElement('section');
-        const shouldExpand = expandedBookYears.has(groupKey) || (bFilterYear.value && groupKey === bFilterYear.value);
+        const shouldExpand = isFiltering ? !collapsedFilteredYears.has(groupKey) : expandedBookYears.has(groupKey);
         group.className = 'book-year-group' + (shouldExpand ? '' : ' collapsed');
 
         const toggle = document.createElement('button');
@@ -1239,7 +1249,10 @@
         toggle.addEventListener('click', () => {
           const collapsed = group.classList.toggle('collapsed');
           toggle.setAttribute('aria-expanded', String(!collapsed));
-          if (collapsed) expandedBookYears.delete(groupKey);
+          if (isFiltering) {
+            if (collapsed) collapsedFilteredYears.add(groupKey);
+            else collapsedFilteredYears.delete(groupKey);
+          } else if (collapsed) expandedBookYears.delete(groupKey);
           else expandedBookYears.add(groupKey);
         });
 
