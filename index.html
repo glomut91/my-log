@@ -508,7 +508,7 @@
     .book-filter-dates { border: 0; padding: 0; margin: 0 0 8px; min-width: 0; }
     .book-filter-dates legend { padding: 0; margin-bottom: 4px; font-size: .84rem; }
     .book-filter-date-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
-    .book-filter-dates input { width: 100%; min-width: 0; }
+    .book-filter-dates input, .book-filter-dates select { width: 100%; min-width: 0; }
     .rating-distribution { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
     .rating-distribution[hidden] { display: none; }
     .rating-distribution li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) minmax(2.5rem, auto); gap: 8px; align-items: center; font-size: .9rem; }
@@ -583,9 +583,9 @@
         <fieldset class="book-filter-dates">
           <legend>읽은 날짜</legend>
           <div class="book-filter-date-row">
-            <input id="book-filter-from" type="date" aria-label="완독일 검색 범위 시작">
+            <input id="book-filter-from" type="month" aria-label="완독 연월 검색 범위 시작">
             <span aria-hidden="true">~</span>
-            <input id="book-filter-to" type="date" aria-label="완독일 검색 범위 끝">
+            <input id="book-filter-to" type="month" aria-label="완독 연월 검색 범위 끝">
           </div>
         </fieldset>
         <div class="filters-row">
@@ -1102,8 +1102,23 @@
       }
     });
 
-    const bFilterFrom = document.getElementById('book-filter-from');
-    const bFilterTo = document.getElementById('book-filter-to');
+    function makeBookMonthFilter(id) {
+      const input = document.getElementById(id);
+      if (input.type === 'month') return input;
+      const select = document.createElement('select');
+      select.id = id;
+      select.setAttribute('aria-label', input.getAttribute('aria-label'));
+      select.add(new Option('전체', ''));
+      input.replaceWith(select);
+      return select;
+    }
+    function bookFinishMonth(value) {
+      if (typeof value !== 'string') return '';
+      const match = /^(\d{4}-(?:0[1-9]|1[0-2]))-\d{2}$/.exec(value);
+      return match ? match[1] : '';
+    }
+    const bFilterFrom = makeBookMonthFilter('book-filter-from');
+    const bFilterTo = makeBookMonthFilter('book-filter-to');
     const bFilterRating = document.getElementById('book-filter-rating');
     const bFilterTitle = document.getElementById('book-filter-title');
     const bFilterAuthor = document.getElementById('book-filter-author');
@@ -1131,7 +1146,24 @@
       bFilterMemo.value = '';
       renderBooksList();
     });
+    let fallbackBookMonthsKey = '';
     function updateBookFilters(books) {
+      if (bFilterFrom.tagName === 'SELECT') {
+        const months = [...new Set(books.map(b => bookFinishMonth(b.finishDate)).filter(Boolean))].sort().reverse();
+        const monthKey = months.join(',');
+        if (monthKey !== fallbackBookMonthsKey) {
+          fallbackBookMonthsKey = monthKey;
+          [bFilterFrom, bFilterTo].forEach(select => {
+            const previous = select.value;
+            select.replaceChildren(new Option('전체', ''));
+            months.forEach(month => {
+              const [year, number] = month.split('-');
+              select.add(new Option(year + '년 ' + Number(number) + '월', month));
+            });
+            if (months.includes(previous)) select.value = previous;
+          });
+        }
+      }
       const genres = [...new Set(books.map(b => (b.genre || '').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
       const g = bFilterGenre.value;
       bFilterGenre.innerHTML = '<option value="">전체</option>';
@@ -1192,7 +1224,8 @@
       const wantedRating = bFilterRating.value;
       let filtered = books.map((b, i) => ({ ...b, _index: i })).filter(item => {
         const date = item.finishDate;
-        if (reversedRange || ((from || to) && (!date || (from && date < from) || (to && date > to)))) return false;
+        const month = bookFinishMonth(date);
+        if (reversedRange || ((from || to) && (!month || (from && month < from) || (to && month > to)))) return false;
         const rating = date ? validBookRating(item.rating) : null;
         if (wantedRating && (wantedRating === 'unrated' ? rating !== null : rating !== Number(wantedRating))) return false;
         if (bFilterTitle.value.trim() && !(item.title || '').toLowerCase().includes(bFilterTitle.value.trim().toLowerCase())) return false;
@@ -1208,7 +1241,7 @@
         bookYearGroups.style.display = 'none';
         bookYearGroups.innerHTML = '';
         booksEmpty.style.display = 'block';
-        booksEmpty.textContent = reversedRange ? '읽은 날짜의 시작일이 종료일보다 늦습니다.' : '필터 조건에 맞는 책이 없습니다.';
+        booksEmpty.textContent = reversedRange ? '읽은 날짜의 시작 월이 종료 월보다 늦습니다.' : '필터 조건에 맞는 책이 없습니다.';
         bookListSummary.textContent = `총 ${books.length}권 기록됨 (필터 결과 0권)`;
         return;
       }
@@ -1455,6 +1488,7 @@
   </script>
 </body>
 </html>
+
 
 
 
